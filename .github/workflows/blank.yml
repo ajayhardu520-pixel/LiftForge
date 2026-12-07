@@ -22,30 +22,26 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Write Clean AndroidManifest and gradle.properties
+      - name: Generate Manifest and Properties
         run: |
           echo "android.useAndroidX=true" > gradle.properties
           echo "org.gradle.jvmargs=-Xmx2048m" >> gradle.properties
           mkdir -p app/src/main
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <application
-                  android:allowBackup="true"
-                  android:label="LiftForge"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+          python3 -c '
+          ns = "android"
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:{ns}="http://android.com">
+              <application {ns}:allowBackup="true" {ns}:label="LiftForge" {ns}:supportsRtl="true" {ns}:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity {ns}:name=".MainActivity" {ns}:exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
+                          <action {ns}:name="android.intent.action.MAIN" />
+                          <category {ns}:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
               </application>
-          </manifest>
-          EOF
+          </manifest>"""
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
 
       - name: Build Debug APK
         run: gradle assembleDebug
@@ -55,3 +51,4 @@ jobs:
         with:
           name: LiftForge-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
