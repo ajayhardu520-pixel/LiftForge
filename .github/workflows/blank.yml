@@ -22,26 +22,12 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Generate Manifest and Properties
+      - name: Generate Clean Manifest and Properties
         run: |
           echo "android.useAndroidX=true" > gradle.properties
           echo "org.gradle.jvmargs=-Xmx2048m" >> gradle.properties
           mkdir -p app/src/main
-          python3 -c '
-          ns = "android"
-          xml = f"""<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:{ns}="http://android.com">
-              <application {ns}:allowBackup="true" {ns}:label="LiftForge" {ns}:supportsRtl="true" {ns}:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity {ns}:name=".MainActivity" {ns}:exported="true">
-                      <intent-filter>
-                          <action {ns}:name="android.intent.action.MAIN" />
-                          <category {ns}:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>"""
-          open("app/src/main/AndroidManifest.xml", "w").write(xml)
-          '
+          echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8YXBwbGljYXRpb24gYW5kcm9pZDphbGxvd0JhY2t1cD0idHJ1ZSIgYW5kcm9pZDpsYWJlbD0iTGlmdEZvcmdlIiBhbmRyb2lkOnN1cHBvcnRzUnRsPSJ0cnVlIiBhbmRyb2lkOnRoZW1lPSJAYW5kcm9pZDpzdHlsZS9UaGVtZS5NYXRlcmlhbC5Ob0FjdGlvbkJhciI+CiAgICAgICAgPGFjdGl2aXR5IGFuZHJvaWQ6bmFtZT0iLk1haW5BY3Rpdml0eSIgYW5kcm9pZDpleHBvcnRlZD0idHJ1ZSI+CiAgICAgICAgICAgIDxpbnRlbnQtZmlsdGVyPgogICAgICAgICAgICAgICAgPGFjdGlvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmFjdGlvbi5NQUlOIiAvPgogICAgICAgICAgICAgICAgPGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiIC8+CiAgICAgICAgICAgIDwvaW50ZW50LWZpbHRlcj4KICAgICAgICA8L2FjdGl2aXR5PgogICAgPC9hcHBsaWNhdGlvbj4KPC9tYW5pZmVzdD4=" | base64 -d > app/src/main/AndroidManifest.xml
 
       - name: Build Debug APK
         run: gradle assembleDebug
@@ -51,4 +37,3 @@ jobs:
         with:
           name: LiftForge-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
