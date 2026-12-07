@@ -199,3 +199,135 @@ fun LiftForgeApp() {
                         Text("LVL ${(state.xp / 500) + 1} • ${state.equippedTitle}", color = Color.Gray, fontSize = 12.sp)
                     }
                     Row {
+                    }
+                }
+            }
+        }
+        items(state.logs.take(15)) { s ->
+            val rk = RankTier.fromScore(s.liftScore)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("${s.setType.label} • ${s.exerciseName}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("${s.weight}${state.unit} × ${s.reps} • RPE ${s.rpe.roundToInt()} • 1RM ${String.format(Locale.US, "%.1f", s.est1RM)}", fontSize = 11.sp, color = Color.Gray)
+                    }
+                    Text("${rk.title} (${s.liftScore})", color = rk.color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+    if (customDlg) {
+        var cn by remember { mutableStateOf("") }; var cm by remember { mutableStateOf("Chest") }
+        AlertDialog(onDismissRequest = { customDlg = false }, title = { Text("New Exercise") }, text = {
+            Column { OutlinedTextField(cn, { cn = it }, label = { Text("Name") }); OutlinedTextField(cm, { cm = it }, label = { Text("Muscle") }) }
+        }, confirmButton = { Button(onClick = { if (cn.isNotBlank()) { val ex = ExerciseDef("c_${System.currentTimeMillis()}", cn.trim(), cm.trim(), 1.5); onUpdate(state.copy(customExercises = state.customExercises + ex)); selEx = ex; customDlg = false } }) { Text("Save") } })
+    }
+    if (aiDlg) {
+        val weak = listOf("Chest", "Back", "Quads", "Shoulders", "Arms", "Hamstrings").minByOrNull { m -> state.logs.count { it.muscle == m } } ?: "Back"
+        val sug = allEx.filter { it.muscle == weak }.take(3)
+        AlertDialog(onDismissRequest = { aiDlg = false }, title = { Text("AI Weak-Point Coach: $weak") }, text = {
+            Column { sug.forEach { Text("• ${it.name}: 4×8–12 (RPE 8)") } }
+        }, confirmButton = { Button(onClick = { if (sug.isNotEmpty()) selEx = sug.first(); aiDlg = false }) { Text("Start") } })
+    }
+}
+
+@Composable
+fun BodyTab(state: AppState, accent: Color) {
+    val muscles = listOf("Chest", "Back", "Shoulders", "Arms", "Quads", "Hamstrings", "Calves", "Core")
+    val setsMap = muscles.associateWith { m -> state.logs.count { it.muscle.equals(m, true) } }
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("MUSCLE HEATMAP & RECOVERY", fontWeight = FontWeight.Black)
+                    Spacer(Modifier.height(8.dp))
+                    Canvas(Modifier.size(180.dp, 230.dp)) {
+                        fun c(m: String) = when (setsMap[m] ?: 0) { 0 -> Color(0xFF2E384D); in 1..3 -> Color(0xFF00E676); in 4..6 -> Color(0xFFFFD600); else -> Color(0xFFFF1744) }
+                        val cx = size.width / 2f
+                        drawCircle(Color(0xFF3E4A61), 18f, Offset(cx, 24f))
+                        drawCircle(c("Shoulders"), 16f, Offset(cx - 44f, 60f)); drawCircle(c("Shoulders"), 16f, Offset(cx + 44f, 60f))
+                        drawRect(c("Chest"), Offset(cx - 30f, 50f), Size(60f, 30f))
+                        drawRect(c("Core"), Offset(cx - 24f, 84f), Size(48f, 40f))
+                        drawRect(c("Arms"), Offset(cx - 54f, 80f), Size(16f, 54f)); drawRect(c("Arms"), Offset(cx + 38f, 80f), Size(16f, 54f))
+                        drawRect(c("Quads"), Offset(cx - 28f, 130f), Size(24f, 50f)); drawRect(c("Quads"), Offset(cx + 4f, 130f), Size(24f, 50f))
+                        drawRect(c("Calves"), Offset(cx - 24f, 186f), Size(18f, 40f)); drawRect(c("Calves"), Offset(cx + 6f, 186f), Size(18f, 40f))
+                    }
+                }
+            }
+        }
+        items(muscles) { m ->
+            val rec = (100 - ((setsMap[m] ?: 0) * 12)).coerceIn(15, 100)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(m, fontWeight = FontWeight.Bold); Text("Recovery: $rec%", color = accent, fontSize = 12.sp) }
+                    LinearProgressIndicator(progress = { rec / 100f }, modifier = Modifier.fillMaxWidth().height(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RanksTab(state: AppState, accent: Color, onUpdate: (AppState) -> Unit) {
+    val ctx = LocalContext.current
+    var bwIn by remember { mutableStateOf(state.bodyweight.toString()) }
+    var jsonIn by remember { mutableStateOf("") }
+    var backupDlg by remember { mutableStateOf(false) }
+    val score = if (state.logs.isEmpty()) 100 else state.logs.groupBy { it.exerciseName }.values.map { it.maxOf { s -> s.liftScore } }.average().roundToInt()
+    val board = listOf(Triple("Atlas_99", 965, RankTier.OLYMPIAN), Triple("Valkyrie", 880, RankTier.TITAN), Triple("Kratos", 760, RankTier.CHAMPION), Triple("${state.userName} (You)", score, RankTier.fromScore(score)), Triple("GymShark", 410, RankTier.GOLD)).sortedByDescending { it.second }
+
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("BODYWEIGHT & UNITS", fontWeight = FontWeight.Black)
+                        IconButton(onClick = { backupDlg = true }) { Icon(Icons.Default.CloudSync, "Backup", tint = accent) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(bwIn, { bwIn = it }, label = { Text("Weight (${state.unit})") }, modifier = Modifier.weight(1f), singleLine = true)
+                        Button(onClick = { bwIn.toDoubleOrNull()?.let { if (it > 20) { val d = SimpleDateFormat("dd MMM", Locale.US).format(Date()); onUpdate(state.copy(bodyweight = it, weightHistory = (state.weightHistory + WeightLog(d, it)).takeLast(12))) } } }) { Text("Save") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = state.unit == "kg", onClick = { onUpdate(state.copy(unit = if (state.unit == "kg") "lbs" else "kg")) }, label = { Text(state.unit.uppercase()) })
+                        FilterChip(selected = state.isMale, onClick = { onUpdate(state.copy(isMale = !state.isMale)) }, label = { Text(if (state.isMale) "Male" else "Female") })
+                    }
+                    if (state.weightHistory.size >= 2) {
+                        Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                            val pts = state.weightHistory.map { it.weight.toFloat() }
+                            val minW = (pts.minOrNull() ?: 50f) - 2f; val span = max((pts.maxOrNull() ?: 100f) + 2f - minW, 1f)
+                            val dx = size.width / max(pts.size - 1, 1); val path = Path()
+                            pts.forEachIndexed { i, w -> val x = i * dx; val y = size.height - ((w - minW) / span) * size.height; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y); drawCircle(accent, 5f, Offset(x, y)) }
+                            drawPath(path, accent, style = Stroke(3f))
+                        }
+                    }
+                }
+            }
+        }
+        items(board.indices.toList()) { i ->
+            val (n, lp, t) = board[i]
+            Card(colors = CardDefaults.cardColors(containerColor = if (n.contains("(You)")) accent.copy(0.2f) else Color(0xFF151A24))) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text("#${i + 1} $n", fontWeight = FontWeight.Bold); Text("${t.title} • $lp LP", color = t.color, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+    if (backupDlg) {
+        AlertDialog(onDismissRequest = { backupDlg = false }, title = { Text("Backup & Restore") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LF", Store.gson.toJson(state))); Toast.makeText(ctx, "Copied!", Toast.LENGTH_SHORT).show() }) { Text("Copy Backup JSON") }
+                OutlinedTextField(jsonIn, { jsonIn = it }, label = { Text("Paste Backup JSON") }, maxLines = 3)
+            }
+        }, confirmButton = { Button(onClick = { try { Store.gson.fromJson(jsonIn.trim(), AppState::class.java)?.let { onUpdate(it); backupDlg = false } } catch (_: Exception) {} }) { Text("Restore") } })
+    }
+}
+
+@Composable
+fun QuestsTab(state: AppState, accent: Color, onUpdate: (AppState) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text("DAILY QUESTS & EGGS SHOP", fontWeight = FontWeight.Black, fontSize = 16.sp) }
+        item {
+            val done = state.logs.size >= 3
+            val claimed = state.claimedQuestIds.contains("q1")
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    
