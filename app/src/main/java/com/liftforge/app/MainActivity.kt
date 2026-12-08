@@ -228,7 +228,7 @@ fun LiftForgeApp() {
         AlertDialog(onDismissRequest = { aiDlg = false }, title = { Text("AI Weak-Point Coach: $weak") }, text = {
             Column { sug.forEach { Text("• ${it.name}: 4×8–12 (RPE 8)") } }
         }, confirmButton = { Button(onClick = { if (sug.isNotEmpty()) selEx = sug.first(); aiDlg = false }) { Text("Start") } })
-
+    }
 }
 
 @Composable
