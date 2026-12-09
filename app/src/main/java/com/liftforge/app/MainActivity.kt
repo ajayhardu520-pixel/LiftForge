@@ -223,3 +223,199 @@ fun LiftForgeApp() {
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
+                                                                  .clip(RoundedCornerShape(6.dp))
+                                    .background(rank.color.copy(0.2f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text("LVL ${(state.xp / 500) + 1} • ${state.equippedTitle}", color = Color.Gray, fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("🔥 ${state.streakDays}d", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("🥚 ${state.eggs}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFFFD54F))
+                    }
+                }
+            },
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF11151E)) {
+                    val items = listOf(
+                        "Train" to Icons.Default.FitnessCenter,
+                        "Body" to Icons.Default.AccessibilityNew,
+                        "Ranks" to Icons.Default.EmojiEvents,
+                        "Quests" to Icons.Default.Star,
+                        "Fuel" to Icons.Default.LocalFireDepartment
+                    )
+                    items.forEachIndexed { idx, (label, icon) ->
+                        NavigationBarItem(
+                            selected = tab == idx,
+                            onClick = { tab = idx },
+                            icon = { Icon(icon, label) },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+        ) { pad ->
+            Box(Modifier.padding(pad).fillMaxSize().background(Color(0xFF0B0E14))) {
+                when (tab) {
+                    0 -> WorkoutTab(state, accent, ::update)
+                    1 -> BodyTab(state, accent)
+                    2 -> RanksTab(state, accent, ::update)
+                    3 -> QuestsTab(state, accent, ::update)
+                    4 -> FuelTab(state, accent, ::update)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkoutTab(state: AppState, accent: Color, onUpdate: (AppState) -> Unit) {
+    val allEx = remember(state.customExercises) { DEFAULT_EXERCISES + state.customExercises }
+    var selMuscle by remember { mutableStateOf("All") }
+    var selEx by remember { mutableStateOf(allEx.first()) }
+    var weightIn by remember { mutableStateOf("60") }
+    var repsIn by remember { mutableStateOf("8") }
+    var rpe by remember { mutableFloatStateOf(8f) }
+    var setType by remember { mutableStateOf(SetType.WORKING) }
+    var timerSec by remember { mutableIntStateOf(0) }
+    var timerRunning by remember { mutableStateOf(false) }
+    var customDlg by remember { mutableStateOf(false) }
+    var aiDlg by remember { mutableStateOf(false) }
+
+    LaunchedEffect(timerRunning) {
+        while (timerRunning && timerSec > 0) {
+            delay(1000L)
+            timerSec--
+            if (timerSec == 0) timerRunning = false
+        }
+    }
+
+    val filtered = if (selMuscle == "All") allEx else allEx.filter { it.muscle == selMuscle }
+    val muscles = listOf("All", "Chest", "Back", "Quads", "Hamstrings", "Shoulders", "Arms", "Calves", "Core")
+
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { aiDlg = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Star, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("AI Coach", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { customDlg = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Add, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Custom Exercise", fontSize = 12.sp)
+                }
+            }
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(muscles) { m ->
+                    FilterChip(selected = selMuscle == m, onClick = { selMuscle = m }, label = { Text(m, fontSize = 12.sp) })
+                }
+            }
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(filtered) { ex ->
+                    FilterChip(
+                        selected = selEx.id == ex.id,
+                        onClick = { selEx = ex },
+                        label = { Text(ex.name, fontSize = 12.sp) }
+                    )
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(selEx.name, fontWeight = FontWeight.Black, fontSize = 16.sp, color = accent)
+                        Text(selEx.muscle, color = Color.Gray, fontSize = 12.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SetType.entries.forEach { st ->
+                            FilterChip(
+                                selected = setType == st,
+                                onClick = { setType = st },
+                                label = { Text(st.label, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = weightIn,
+                            onValueChange = { weightIn = it },
+                            label = { Text("Weight (${state.unit})") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = repsIn,
+                            onValueChange = { repsIn = it },
+                            label = { Text("Reps") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
+                    Column {
+                        Text("RPE: ${rpe.roundToInt()} / 10", fontSize = 12.sp, color = Color.Gray)
+                        Slider(value = rpe, onValueChange = { rpe = it }, valueRange = 5f..10f, steps = 4)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                val w = weightIn.toDoubleOrNull() ?: 0.0
+                                val r = repsIn.toIntOrNull() ?: 0
+                                if (w > 0 && r > 0) {
+                                    val e1rm = calc1RM(w, r)
+                                    val sc = calcScore(e1rm, state.bodyweight, selEx.bwRef, state.isMale)
+                                    val entry = LoggedSet(
+                                        exerciseName = selEx.name,
+                                        muscle = selEx.muscle,
+                                        weight = w,
+                                        reps = r,
+                                        rpe = rpe,
+                                        setType = setType,
+                                        est1RM = e1rm,
+                                        liftScore = sc
+                                    )
+                                    onUpdate(
+                                        state.copy(
+                                            logs = listOf(entry) + state.logs,
+                                            xp = state.xp + 35,
+                                            eggs = state.eggs + 10
+                                        )
+                                    )
+                                    timerSec = 90
+                                    timerRunning = true
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("LOG SET (+35 XP)", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = {
+                            if (timerRunning) timerRunning = false else { timerSec = 90; timerRunning = true }
+                        }) {
+                            Text(if (timerRunning) "⏱ ${timerSec}s" else "Rest 90s", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        items(state.logs.take(15)) { s ->
+            val rk = RankTier.fromScore(s.liftScore)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151A24))) {
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("${s.setType.label} • ${s.exerciseName}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+  
